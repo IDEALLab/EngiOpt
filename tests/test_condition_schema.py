@@ -153,6 +153,47 @@ def test_a_condition_the_model_needs_but_did_not_get_is_an_error(fake_problem: A
         generator.sample(batch, n=1)
 
 
+# ----------------------------------------------------------------------
+# A checkpoint that recorded a name EngiBench has since renamed
+# ----------------------------------------------------------------------
+
+
+def test_an_old_heat_checkpoint_reads_volfrac_into_its_volume_slot(fake_problem: Any) -> None:
+    """heatconduction2d called its volume target `volume`; the spec now supplies `volfrac`."""
+    resolved = _resolved({"problem_id": "heatconduction2d", "condition_keys": ["volume", "length"]})
+    keys = condition_keys_for(fake_problem, resolved)
+    assert keys == ("volfrac", "length")
+
+    generator = _recorder(fake_problem, condition_keys=keys)
+    batch = ConditionBatch(tensor=th.tensor([[0.4, 0.7]]), keys=("volfrac", "length"))
+    generator.sample(batch, n=1)
+
+    assert _RecordingGenerator.received is not None
+    assert _RecordingGenerator.received.flatten().tolist() == pytest.approx([0.4, 0.7])
+
+
+def test_an_old_thermoelastic_checkpoint_reads_volfrac_into_its_volume_slot(fake_problem: Any) -> None:
+    """thermoelastic2d called it `volume_fraction_target`, and trained with it in the last slot here."""
+    recorded = ["rmin", "weight", "volume_fraction_target"]
+    resolved = _resolved({"problem_id": "thermoelastic2d", "condition_keys": recorded})
+    keys = condition_keys_for(fake_problem, resolved)
+    assert keys == ("rmin", "weight", "volfrac")
+
+    generator = _recorder(fake_problem, condition_keys=keys)
+    batch = ConditionBatch(tensor=th.tensor([[0.3, 2.0, 0.5]]), keys=THERMOELASTIC_SCALARS)
+    generator.sample(batch, n=1)
+
+    # The evaluator's order is volfrac, rmin, weight. The checkpoint's own order wins.
+    assert _RecordingGenerator.received is not None
+    assert _RecordingGenerator.received.flatten().tolist() == pytest.approx([2.0, 0.5, 0.3])
+
+
+def test_a_rename_applies_only_to_the_problem_it_belongs_to(fake_problem: Any) -> None:
+    """`volume` is renamed for heatconduction2d only; elsewhere it is left as recorded."""
+    resolved = _resolved({"problem_id": "beams2d", "condition_keys": ["volume", "rmin"]})
+    assert condition_keys_for(fake_problem, resolved) == ("volume", "rmin")
+
+
 def test_recorded_normalization_is_replayed_not_refitted(fake_problem: Any) -> None:
     """The training split's statistics, not the evaluation sample's.
 
