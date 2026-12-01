@@ -23,6 +23,7 @@ from engiopt.core import checkpoint_identity
 from engiopt.reproducibility import enable_strict_determinism
 from engiopt.reproducibility import make_dataloader_generator
 from engiopt.reproducibility import seed_training
+from engiopt.train_clock import TrainClock
 from engiopt.transforms import condition_keys
 
 if TYPE_CHECKING:
@@ -419,6 +420,9 @@ if __name__ == "__main__":
     # ----------
     #  Training
     # ----------
+    # The clock runs during the gradient steps and is paused for everything else.
+    clock = TrainClock(device)
+    clock.start()
     for epoch in tqdm.trange(args.n_epochs):
         for i, data in enumerate(dataloader):
             batch_start_time = time.time()
@@ -441,6 +445,7 @@ if __name__ == "__main__":
             # Backpropagation
             loss.backward()
             optimizer.step()
+            clock.pause()
 
             # ----------
             #  Logging
@@ -516,6 +521,8 @@ if __name__ == "__main__":
                     **checkpoint_identity(args),
                     condition_keys=cond_keys,
                     primary_files=["model.pth"],
+                    metadata=clock.metadata(n_train_steps=batches_done + 1),
                 )
+            clock.start()
 
     wandb.finish()
