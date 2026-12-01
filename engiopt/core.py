@@ -180,13 +180,28 @@ evaluation sample silently feeds the network numbers it was never trained on.
 """
 
 
+RENAMED_CONDITIONS = {
+    "heatconduction2d": {"volume": "volfrac"},
+    "thermoelastic2d": {"volume_fraction_target": "volfrac"},
+}
+"""Conditions EngiBench renamed, per problem: the name an old checkpoint recorded, then today's name.
+
+EngiBench now calls every volume target `volfrac`. Checkpoints trained before
+that recorded the old name, and the quantity is the same, so the old name is
+read as the new one. The published package is not rewritten, which keeps its
+files and its content hash as they are.
+"""
+
+
 def condition_keys_for(problem: Problem, resolved: ResolvedCheckpoint | None = None) -> tuple[str, ...]:
     """Which conditions a generator consumes, in the order its input tensor holds them.
 
     A checkpoint records the exact condition schema it was trained under, so a
-    network is always rebuilt for the columns it actually saw. Checkpoints
-    written before that was recorded fall back to the problem's current scalar
-    conditions, which is what those runs used.
+    network is always rebuilt for the columns it actually saw. A recorded name
+    that EngiBench has since renamed is returned under today's name, in the
+    same position; see `RENAMED_CONDITIONS`. Checkpoints written before the
+    schema was recorded fall back to the problem's current scalar conditions,
+    which is what those runs used.
 
     Args:
         problem: The problem the checkpoint was trained on.
@@ -198,7 +213,8 @@ def condition_keys_for(problem: Problem, resolved: ResolvedCheckpoint | None = N
     if resolved is not None:
         recorded = resolved.metadata.get(CONDITION_KEYS_METADATA_FIELD)
         if recorded:
-            return tuple(str(key) for key in recorded)
+            renamed = RENAMED_CONDITIONS.get(str(resolved.metadata.get("problem_id")), {})
+            return tuple(renamed.get(str(key), str(key)) for key in recorded)
     return tuple(scalar_condition_keys(problem))
 
 
