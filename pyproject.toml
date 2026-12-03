@@ -22,7 +22,7 @@ classifiers = [
     'Topic :: Scientific/Engineering :: Artificial Intelligence',
 ]
 dependencies = [
-    "engibench[all]",
+    "engibench[all] >=0.3.0",
     "tyro >=0.9.2",
     "numpy",
     "torch >= 2.5.0",

@@ -249,6 +249,31 @@ def test_break_even_is_infinite_when_the_model_saves_nothing(fake_problem: Any) 
     assert METRICS["designs_to_break_even"].fn(generation_eats_the_saving) == float("inf")
 
 
+def test_break_even_credits_a_design_that_ends_where_the_default_start_cannot_reach(fake_problem: Any) -> None:
+    """The finish line is where the default start ends, not the dataset's design.
+
+    The default start ends at a gap of 10, twice the reference objective of 10,
+    so it never gets near the dataset's design. Its final objective is 20, and
+    the finish line is a gap of 10 + 5% of 20 = 11. It is under 11 after 3 calls.
+    The generated design is under 11 after 1 call and goes on to a gap of 2,
+    which earns nothing extra. So 2 calls are saved, 2 seconds, less 1 second to
+    generate: 1 second per design. The dataset is 100 designs at 3 calls, 300
+    seconds, and training took 120: (300 + 120) / 1 = 420 designs.
+    """
+    ctx = _break_even_context(fake_problem, [30.0, 6.0, 4.0, 3.0, 2.0])
+    stuck = OptimizationResults(
+        trajectories=[np.array([40.0, 30.0, 20.0, 10.5, 10.0])] * 2,
+        reference_objectives=[10.0, 10.0],
+        optimizer_seconds=[5.0, 5.0],
+    )
+    ctx.default_start_fn = lambda: stuck
+    assert METRICS["designs_to_break_even"].fn(ctx) == pytest.approx(420.0)
+
+    # A design that ends worse than the finish line never arrives, so it saves nothing.
+    ctx.optimization.trajectories = [np.array([30.0, 20.0, 15.0, 13.0, 12.0])] * 2
+    assert METRICS["designs_to_break_even"].fn(ctx) == float("inf")
+
+
 def test_break_even_follows_the_aggregation_policy(fake_problem: Any) -> None:
     """One design saves 3 calls and the other 1. Their mean and median are both 2, so skew one to tell them apart."""
     ctx = _break_even_context(fake_problem, [5.0, 0.0, 0.0, 0.0, 0.0])
