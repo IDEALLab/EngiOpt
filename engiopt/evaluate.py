@@ -248,10 +248,10 @@ def _fingerprints_for(requested: tuple[str, ...], algo: str) -> tuple[str | None
     return tuple(selected) or (None,)
 
 
-def _load_generators(args: Args, evaluator: Evaluator) -> list[Generator]:
+def _load_generators(args: Args, evaluator: Evaluator, names: list[str]) -> list[Generator]:
     """Load every requested generator/seed pair, reporting those that fail."""
     generators: list[Generator] = []
-    for name in _resolve_generator_names(args.generators, args.problem_id):
+    for name in names:
         generator_cls = BUILTIN_GENERATORS[name]
         for seed in args.seeds:
             for fingerprint in _fingerprints_for(args.config_fingerprints, name):
@@ -342,10 +342,18 @@ def main(args: Args) -> int:
     if args.list_generators or args.list_metrics:
         return 0
 
+    names = _resolve_generator_names(args.generators, args.problem_id)
+    if args.attach_metrics:
+        from engiopt.checkpoint_store import build_hf_repo_id
+        from engiopt.generators.flow_matching_2d_cond.adapter import STUDY_REPO_ID
+
+        if any(build_hf_repo_id(args.hf_entity, args.hf_repo_prefix, name) == STUDY_REPO_ID for name in names):
+            raise ValueError("The published EngOpt flow matching checkpoints are read-only. Omit --attach-metrics.")
+
     evaluator = Evaluator.for_problem(args.problem_id, spec=args.spec)
     print(f"Problem {args.problem_id} | spec {evaluator.spec.version} | n={evaluator.spec.n_samples}")
 
-    generators = _load_generators(args, evaluator)
+    generators = _load_generators(args, evaluator, names)
     loaded = len(generators)
     generators = _drop_already_published(args, evaluator, generators)
     if not generators:
@@ -376,13 +384,6 @@ def main(args: Args) -> int:
 
 def _publish(args: Args, board: pd.DataFrame) -> None:
     """Push the results wherever the flags asked, then print the ranking comparison."""
-    if args.attach_metrics:
-        from engiopt.checkpoint_store import build_hf_repo_id
-        from engiopt.generators.flow_matching_2d_cond.adapter import STUDY_REPO_ID
-
-        if any(build_hf_repo_id(args.hf_entity, args.hf_repo_prefix, algo) == STUDY_REPO_ID for algo in board["algo_id"]):
-            raise ValueError("The published EngOpt flow matching checkpoints are read-only. Omit --attach-metrics.")
-
     if args.push_to:
         merged = push_to_hub(board, args.push_to)
         print(f"Published {len(board)} row(s) to {args.push_to}; board now holds {len(merged)} rows.")

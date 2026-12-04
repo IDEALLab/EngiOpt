@@ -112,17 +112,15 @@ def test_selected_thermal_weights_accept_both_dataset_versions(name, tmp_path, f
         FlowMatching2DCond.build(package, fake_problem, torch.device("cpu"), condition_keys=("length", name), **args)
 
 
-def test_study_metrics_are_read_only(monkeypatch):
-    import pandas as pd
-
+@pytest.mark.parametrize("generators", [("flow_matching_2d_cond",), ("all",)])
+def test_study_metrics_are_rejected_before_evaluation(monkeypatch, generators):
     from engiopt import evaluate
 
-    args = evaluate.Args(attach_metrics=True, hf_repo_prefix="engiopt-engopt2026", push_to="example/board")
-    board = pd.DataFrame([{"algo_id": "flow_matching_2d_cond"}])
-    monkeypatch.setattr(evaluate, "push_to_hub", lambda *_: pytest.fail("unexpected board upload"))
-    monkeypatch.setattr(evaluate, "publish_checkpoint_metrics", lambda **_: pytest.fail("unexpected checkpoint upload"))
+    args = evaluate.Args(generators=generators, attach_metrics=True, hf_repo_prefix="engiopt-engopt2026")
+    monkeypatch.setattr(evaluate, "_fitting_generator_names", lambda _: {"flow_matching_2d_cond", "diffusion_2d_cond"})
+    monkeypatch.setattr(evaluate.Evaluator, "for_problem", lambda *_, **__: pytest.fail("evaluation started"))
     with pytest.raises(ValueError, match="Omit --attach-metrics"):
-        evaluate._publish(args, board)
+        evaluate.main(args)
 
 
 @pytest.mark.parametrize(
