@@ -25,7 +25,7 @@
     "reaches_reference_rate"
   ],
   "n_samples": 50,
-  "notes": "No volume budget: feasibility is EngiBench's declared constraints alone. v2: the full metric suite on the one-decorator contract; `dpp` is now the n-th-root (geometric-mean) form and is not comparable with v1's raw determinant; `novelty` became `train_distance`; aggregation is declared here and recorded in every row.",
+  "notes": "No volume budget: feasibility is EngiBench's declared constraints alone. v2: the full metric suite on the one-decorator contract; `dpp` is now the n-th-root (geometric-mean) form and is not comparable with v1's raw determinant; `novelty` became `train_distance`; aggregation is declared here and recorded in every row. Physics metrics (iog, cog, fog, calls_to_near_optimum, gap_after_calls, reaches_reference_rate) scored under an EngiBench older than 0.3.0 used the default wavelengths instead of each row's lambda1 and lambda2 (fixed by IDEALLab/EngiBench#275), so those scores are wrong and must be rerun. The dataset and its stored objectives are unaffected.",
   "objective_weight_condition": null,
   "objective_weights": null,
   "problem_conditions": [

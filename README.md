@@ -67,17 +67,36 @@ pip install -e .
 
 You might want to install a specific PyTorch version, e.g., with CUDA on top of it, see [PyTorch install](https://pytorch.org/get-started/locally/).
 
-**Evaluation needs EngiBench from source.** The committed evaluation specs are frozen
-against the current EngiBench, whose `photonics2d` and `thermoelastic2d` read the `v1`
-datasets; the newest PyPI release (0.2.0) still points those two at `v0`. Installing
-EngiBench from PyPI therefore draws different conditions, and the specs report a clear
-mismatch rather than scoring against the wrong data:
+**Evaluation needs EngiBench 0.3.0 or newer.** The committed evaluation specs are frozen
+against an EngiBench where every volume target is named `volfrac` and `thermoelastic2d`
+and `heatconduction2d` read renamed datasets. Release 0.3.0 is the first with those names,
+and `pip install -e .` requires it. An older EngiBench draws different conditions, and the
+specs report a clear mismatch rather than scoring against the wrong data. CI installs the
+same code, pinned to a commit. Training is unaffected.
+
+**Checkpoints trained under the old names still load.** A `heatconduction2d` checkpoint
+that recorded `volume`, or a `thermoelastic2d` checkpoint that recorded
+`volume_fraction_target`, receives `volfrac` in that same input position. The published
+files are not rewritten.
+
+**Replaying a score from an older spec.** The `v1` and `v2` specs of `heatconduction2d`
+and `thermoelastic2d` were frozen under the old names and are no longer in the tree, so a
+leaderboard row that points at one cannot be re-scored from here. A `v2` row can be
+replayed from the last EngiOpt revision that carried those specs, with the EngiBench
+revision they were frozen under. Install both with one command in a fresh environment,
+so that pip also installs that EngiBench's own dependencies:
 ```
-git clone git@github.com:IDEALLab/EngiBench.git
-cd EngiBench/
-pip install -e ".[all]"
+git checkout 9cc4bfa23f926327b96b3269a59dd4399788cff8   # EngiOpt
+pip install -e . "engibench[all] @ git+https://github.com/IDEALLab/EngiBench.git@0a028c03d02b266cb4394968c386e45781f4605b"
 ```
-This is also what CI installs, pinned to a commit. Training is unaffected.
+This recipe is for `v2` only. That revision no longer has the `novelty` metric the `v1`
+specs ask for, so a `v1` spec fails there with an unknown-metric error.
+
+**Photonics physics scores from before EngiBench 0.3.0 are wrong.** Evaluation passes each
+row's two wavelengths to `simulate` and `optimize` on every call. Older EngiBench ignored
+wavelengths passed that way and used the defaults, which IDEALLab/EngiBench#275 fixed. Every
+`photonics2d` optimality gap and convergence score computed under an older EngiBench is
+therefore wrong and must be rerun. The dataset and its stored objectives are correct.
 
 ## Running the code
 
