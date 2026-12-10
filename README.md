@@ -81,13 +81,22 @@ files are not rewritten.
 
 **Replaying a score from an older spec.** The `v1` and `v2` specs of `heatconduction2d`
 and `thermoelastic2d` were frozen under the old names and are no longer in the tree, so a
-leaderboard row that points at one cannot be re-scored from here. To replay it, use the
-last revisions that carried them:
+leaderboard row that points at one cannot be re-scored from here. A `v2` row can be
+replayed from the last EngiOpt revision that carried those specs, with the EngiBench
+revision they were frozen under. Install both with one command in a fresh environment,
+so that pip also installs that EngiBench's own dependencies:
 ```
 git checkout 9cc4bfa23f926327b96b3269a59dd4399788cff8   # EngiOpt
-pip install -e .
-pip install --force-reinstall --no-deps "engibench @ git+https://github.com/IDEALLab/EngiBench.git@0a028c03d02b266cb4394968c386e45781f4605b"
+pip install -e . "engibench[all] @ git+https://github.com/IDEALLab/EngiBench.git@0a028c03d02b266cb4394968c386e45781f4605b"
 ```
+This recipe is for `v2` only. That revision no longer has the `novelty` metric the `v1`
+specs ask for, so a `v1` spec fails there with an unknown-metric error.
+
+**Photonics physics scores from before EngiBench 0.3.0 are wrong.** Evaluation passes each
+row's two wavelengths to `simulate` and `optimize` on every call. Older EngiBench ignored
+wavelengths passed that way and used the defaults, which IDEALLab/EngiBench#275 fixed. Every
+`photonics2d` optimality gap and convergence score computed under an older EngiBench is
+therefore wrong and must be rerun. The dataset and its stored objectives are correct.
 
 ## Running the code
 
