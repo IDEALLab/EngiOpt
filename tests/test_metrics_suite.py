@@ -337,6 +337,32 @@ def test_only_an_optimizer_that_takes_no_starting_design_has_a_default_start(fak
     assert len(runs.trajectories) == len(runs.optimizer_seconds) == len(runs.reference_objectives) == 2
 
 
+def test_a_problem_that_requires_a_start_runs_from_where_its_dataset_started(fake_problem: Any) -> None:
+    """photonics2d's optimizer requires a start; from scratch every condition gets the same seed-0 noise field."""
+    gen = np.ones((2, *fake_problem.design_space.shape))
+    noise_field = np.full(fake_problem.design_space.shape, 0.5)
+    seeds = []
+    starts = []
+
+    def reset_and_keep_the_seed(seed: int | None = None) -> None:
+        seeds.append(seed)
+
+    def optimize_and_keep_the_start(design: Any, config: Any = None) -> tuple[Any, list[Any]]:
+        starts.append(design)
+        return fake_problem.__class__.optimize(fake_problem, design, config)
+
+    fake_problem.reset = reset_and_keep_the_seed
+    fake_problem.random_design = lambda noise: (noise_field, 0)
+    fake_problem.optimize = optimize_and_keep_the_start
+    ctx = EvaluationContext(problem=fake_problem, problem_id="photonics2d", gen_designs=gen, ref_designs=gen)
+    runs = ctx.optimize_from_default_start()
+
+    assert runs is not None
+    assert len(runs.trajectories) == 2
+    assert all(start is noise_field for start in starts)
+    assert seeds.count(0) == 2, "the field is drawn from a problem seeded with 0, once per condition"
+
+
 def test_the_optimizer_pass_times_every_run(fake_problem: Any) -> None:
     gen = np.ones((3, *fake_problem.design_space.shape))
     results = _ctx(fake_problem, gen, gen).optimization
