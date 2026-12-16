@@ -84,13 +84,12 @@ class KNNRetrieval(Generator):
         self.train_conditions = conditions
         self.train_designs = designs
         self.scale = scale
-        # The retrieval set is this model's parameters -- there is nothing else
-        # to learn -- so it is registered as such and lands in the `params`
-        # column beside a diffusion model's weight count. Putting a kNN's data
-        # cost on the same axis as a network's parameter cost is the comparison
-        # Habibi et al. argue nobody makes.
-        self.store = th.nn.Module()
-        self.store.retrieval_set = th.nn.Parameter(th.from_numpy(designs).float(), requires_grad=False)
+        # The board's size column counts numbers fitted from data. The only ones
+        # kNN fits are the per-condition scales, so those are what it reports:
+        # 4 on beams2d. The stored training set is what kNN must carry to run,
+        # a storage cost, not something it learned.
+        self.fitted = th.nn.Module()
+        self.fitted.condition_scale = th.nn.Parameter(th.from_numpy(scale).float())
         self.k = k
         self.distance_weighted = distance_weighted
         self.match_volume = match_volume

@@ -48,11 +48,12 @@ class LinearRegression(Generator):
     ) -> None:
         super().__init__(**kwargs)
         self.weights = weights
-        # Held as a module so the `params` column reports the real count. Small
-        # enough that the number is the point: this is what the rest of the
-        # leaderboard has to justify itself against.
+        # Held as a module so the board's size column counts the fitted weights:
+        # one row per polynomial feature, one column per pixel. 9 x 5000 on beams2d.
+        # The board counts only parameters that require gradients, so these do,
+        # although nothing ever trains them after the closed-form solve.
         self.net = th.nn.Module()
-        self.net.coefficients = th.nn.Parameter(th.from_numpy(weights).float(), requires_grad=False)
+        self.net.coefficients = th.nn.Parameter(th.from_numpy(weights).float())
         self.fitted_shape = design_shape
         self.degree = degree
         self.match_volume = match_volume

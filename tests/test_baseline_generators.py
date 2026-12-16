@@ -9,6 +9,7 @@ import numpy as np
 import torch as th
 
 from engiopt.core import ConditionBatch
+from engiopt.evaluation.evaluator import _parameter_count
 from engiopt.generators.knn_retrieval.adapter import KNNRetrieval
 from engiopt.generators.knn_retrieval.adapter import match_volume_fraction
 from engiopt.generators.linear_regression.adapter import LinearRegression
@@ -145,3 +146,20 @@ def test_ridge_package_loads_through_the_restricted_unpickler(fake_problem: Any,
         condition_keys=KEYS,
     )
     assert model._sample(_batch([[0.3, 1.0]]), n=1).shape == (1, *SHAPE)
+
+
+def test_size_column_counts_only_what_each_baseline_fitted(fake_problem: Any) -> None:
+    """kNN fitted one scale per condition. Ridge fitted one weight per feature and pixel."""
+    assert _parameter_count(_knn(fake_problem)) == len(KEYS)
+    weights = np.zeros((5, int(np.prod(SHAPE))))
+    model = LinearRegression(
+        weights=weights,
+        design_shape=SHAPE,
+        degree=2,
+        problem=fake_problem,
+        problem_id="fake",
+        seed=1,
+        device=th.device("cpu"),
+        condition_keys=KEYS,
+    )
+    assert _parameter_count(model) == weights.size
